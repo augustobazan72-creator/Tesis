@@ -86,7 +86,7 @@ def creacion_carpetas_refuerzos (ruta_refuerzos, nombre_del_estudio, num):
 
 def carpetas_OP3(ruta_carpeta_base: str | Path, nombre_bd : str, nombre_excel_refuerzos: str):
     ruta_carpeta_base = Path(ruta_carpeta_base).parent
-    ruta_base = ruta_carpeta_base / f"Op3_{nombre_bd}_(A.Refuerzos)_({nombre_excel_refuerzos})"
+    ruta_base = ruta_carpeta_base / f"Op3_{nombre_bd}_(A. Refuerzos)_({nombre_excel_refuerzos})"
     rta_cart = ruta_base / "1. Carteras"
     rta_econ = ruta_base / "2. Informacion economica"
     rta_top_prev = ruta_base / "3. Topologia previa"

@@ -42,7 +42,7 @@ def crear_red():
     print("CONSTRUCCION RED PANDAPOWER.")
     print(f"{'='*80}")
     while True:
-        parametros_base = input_log('Usar la configuracion de red de Bolivia (S/N):').strip().lower()
+        parametros_base = input_log('Usar la configuración de red de Bolivia (S/N):').strip().lower()
         print(f'{'-'*80}')
         if parametros_base == 's':
             config_red = red.bolivia()
@@ -494,7 +494,7 @@ class cargas:
     const_i_percent : float=0.0
     scaling : float=1.0
     in_service : bool=True
-
+    
 def agregar_cargas(net,df_demxbael):
     """Creacion de las cargas en la red
     Args:

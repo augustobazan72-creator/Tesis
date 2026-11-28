@@ -117,7 +117,7 @@ def procesar_despachos(df_gerter, df_gerhid, df_gergnd, df_demxbael,df_duraci, n
     def convertir_energia_a_potencia(df, indices, nombres_columnas: list = None) -> pd.DataFrame:
         df_indexed = df.set_index(indices)
         df_con_duracion = df_indexed.join(df_duraci)
-        # Convertir: (MWh / horas) * 1000 = MW
+        # Convertir: (GWh / horas) * 1000 = MW
         df_mw = df_con_duracion.div(df_con_duracion[nombre_duracion], axis=0).mul(1000).drop(columns=nombre_duracion)
         df_mw.columns = df_mw.columns.str.rstrip()
         if nombres_columnas is not None: # Reordenar columnas si se especifica
