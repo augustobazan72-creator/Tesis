@@ -187,6 +187,8 @@ def simular_flujo_DC(net, check_conn=True):
         trafo3w_losses='hv',
         init='flat')
 
+TOL_ENS_MW = 1e-3  # MW: por debajo se considera error numerico (no ENS)
+
 def ens_escenario(net) -> float:
     """Potencia no suministrada [MW] en el escenario recien simulado.
     Considera dos causas:
@@ -232,7 +234,8 @@ def ens_escenario(net) -> float:
             p_real = net.res_gen.loc[gen.index, 'p_mw'].fillna(0.0)
             p_max = gen['max_p_mw'].astype(float)
             ens_deficit = float((p_real - p_max).clip(lower=0).fillna(0.0).sum())
-    return ens_isla + ens_deficit
+    ens_total = ens_isla + ens_deficit
+    return ens_total if ens_total > TOL_ENS_MW else 0.0
 
 class Almacenador_Resultados:
     def __init__(self, net):
@@ -748,7 +751,7 @@ def calculo_indice_severidad(usecircpp_ct, nombre_cont, ruta_Pip, horas_serie, h
         ind_sev = res_series['IS'].mean()
         # EENS: energia esperada no suministrada [MWh] en el horizonte (promedio de series)
         df_is['ens_mwh'] = df_is['ens_mw'] * df_is['duracion']
-        df_is['horas_ens'] = np.where(df_is['ens_mw'] > 0, df_is['duracion'], 0.0)
+        df_is['horas_ens'] = np.where(df_is['ens_mw'] > TOL_ENS_MW, df_is['duracion'], 0.0)
         ens_series = df_is.groupby('Serie')[['ens_mwh', 'horas_ens']].sum()
         eens = ens_series['ens_mwh'].mean()
         horas_ens = ens_series['horas_ens'].mean()
