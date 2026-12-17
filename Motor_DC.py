@@ -187,6 +187,53 @@ def simular_flujo_DC(net, check_conn=True):
         trafo3w_losses='hv',
         init='flat')
 
+def ens_escenario(net) -> float:
+    """Potencia no suministrada [MW] en el escenario recien simulado.
+    Considera dos causas:
+    1) Islas sin generador de referencia (pandapower las deja sin resolver: res_bus NaN).
+       Para cada isla: ENS = max(0, demanda - generacion disponible en la isla), donde la
+       generacion disponible es el Pmax ('max_p_mw') de los generadores sincronos en servicio
+       mas el despacho de los generadores estaticos de la isla.
+    2) Deficit en islas con generador de referencia: si el slack debe generar mas que su Pmax
+       ('max_p_mw'), el exceso se considera demanda no suministrada.
+    Returns:
+        float: MW no suministrados (>= 0)
+    """
+    ens_isla = 0.0
+    if not net.load.empty:
+        cargas = net.load[net.load['in_service']]
+        servida = net.res_load.loc[cargas.index, 'p_mw'].fillna(0.0)
+        no_servida = (cargas['p_mw'] - servida).clip(lower=0)
+        no_servida = no_servida[no_servida > 0]
+        if not no_servida.empty:
+            # Agrupamos por isla para descontar la generacion disponible dentro de cada una
+            from pandapower.topology import create_nxgraph, connected_component
+            grafo = create_nxgraph(net, respect_switches=True, include_out_of_service=False)
+            dem_bus = cargas.loc[no_servida.index].groupby('bus')['p_mw'].sum()
+            pendientes = set(dem_bus.index)
+            gen = net.gen[net.gen['in_service']]
+            sgen = net.sgen[net.sgen['in_service']] if not net.sgen.empty else net.sgen
+            while pendientes:
+                bus0 = pendientes.pop()
+                isla = set(connected_component(grafo, bus0)) if bus0 in grafo else {bus0}
+                pendientes -= isla
+                demanda = dem_bus[dem_bus.index.isin(isla)].sum()
+                if 'max_p_mw' in gen.columns:
+                    g_disp = gen.loc[gen['bus'].isin(isla), 'max_p_mw'].astype(float).fillna(0.0).sum()
+                else:
+                    g_disp = gen.loc[gen['bus'].isin(isla), 'p_mw'].sum()
+                if not sgen.empty:
+                    g_disp += sgen.loc[sgen['bus'].isin(isla), 'p_mw'].sum()
+                ens_isla += max(0.0, float(demanda - g_disp))
+    ens_deficit = 0.0
+    if not net.gen.empty and 'max_p_mw' in net.gen.columns:
+        gen = net.gen[net.gen['in_service']]
+        if not gen.empty:
+            p_real = net.res_gen.loc[gen.index, 'p_mw'].fillna(0.0)
+            p_max = gen['max_p_mw'].astype(float)
+            ens_deficit = float((p_real - p_max).clip(lower=0).fillna(0.0).sum())
+    return ens_isla + ens_deficit
+
 class Almacenador_Resultados:
     def __init__(self, net):
         self.net = net
@@ -657,7 +704,7 @@ def identificacion_contingencia(net, config_sim_contingencias):
     return lista_id_contingencia
 
 def calculo_indice_severidad(usecircpp_ct, nombre_cont, ruta_Pip, horas_serie, horas_etapa,
-                            expon_n: int) -> pd.DataFrame:
+                            expon_n: int, df_ens: Optional[pd.DataFrame] = None) -> pd.DataFrame:
     df_fechas = (usecircpp_ct.groupby(['Etapa', 'Bloque', 'Serie'], sort=False)
                 [['Fecha', 'Nombre_Contingencia']].first().reset_index())
     df_cargabilidades = usecircpp_ct[['Etapa', 'Bloque', 'Serie', 'Componente', 'loading_percent']].copy()
@@ -679,8 +726,14 @@ def calculo_indice_severidad(usecircpp_ct, nombre_cont, ruta_Pip, horas_serie, h
     dftot = dftot.merge(df_fechas, on=['Etapa', 'Bloque', 'Serie'], how='left')
     del df_fechas
     dftot['num_sobrecargas'] = dftot['num_sobrecargas'].astype(int)
+    # ENS por escenario (MW no suministrados)
+    if df_ens is not None and not df_ens.empty:
+        dftot = dftot.merge(df_ens, on=['Etapa', 'Bloque', 'Serie'], how='left')
+    else:
+        dftot['ens_mw'] = 0.0
+    dftot['ens_mw'] = dftot['ens_mw'].fillna(0.0)
     dftot = dftot[['Fecha', 'Etapa', 'Bloque', 'Serie', 'PIp_Total', 'Nombre_Contingencia', 'num_sobrecargas',
-                    'comp_mx_cargab', 'max_cargab']].sort_values(by=['Etapa', 'Bloque', 'Serie'])
+                    'comp_mx_cargab', 'max_cargab', 'ens_mw']].sort_values(by=['Etapa', 'Bloque', 'Serie'])
     try:
         nombre_pip = f'PIp_{nombre_cont}.csv'
         dftot.to_csv(Path(ruta_Pip) / nombre_pip, index=False)
@@ -693,16 +746,29 @@ def calculo_indice_severidad(usecircpp_ct, nombre_cont, ruta_Pip, horas_serie, h
         res_series = df_is.groupby('Serie')['Ponderado'].sum().reset_index()
         res_series['IS'] = res_series['Ponderado'] / horas_serie
         ind_sev = res_series['IS'].mean()
+        # EENS: energia esperada no suministrada [MWh] en el horizonte (promedio de series)
+        df_is['ens_mwh'] = df_is['ens_mw'] * df_is['duracion']
+        df_is['horas_ens'] = np.where(df_is['ens_mw'] > 0, df_is['duracion'], 0.0)
+        ens_series = df_is.groupby('Serie')[['ens_mwh', 'horas_ens']].sum()
+        eens = ens_series['ens_mwh'].mean()
+        horas_ens = ens_series['horas_ens'].mean()
+        ens_max = dftot['ens_mw'].max()
         return pd.DataFrame({
             'Ind_Sev': [ind_sev],
             'max': [Pip_max],
-            'contingencia': [nombre_cont]})
+            'contingencia': [nombre_cont],
+            'EENS_MWh': [eens],
+            'Horas_ENS': [horas_ens],
+            'ENS_max_MW': [ens_max]})
     except Exception as e:
         logger.error(f"Error calculando indice de severidad para '{nombre_cont}': {e}")
         return pd.DataFrame({
             'Ind_Sev': [np.nan],
             'max': [np.nan],
-            'contingencia': [nombre_cont]})
+            'contingencia': [nombre_cont],
+            'EENS_MWh': [np.nan],
+            'Horas_ENS': [np.nan],
+            'ENS_max_MW': [np.nan]})
 
 def _simular_contingencia_mp(args) -> pd.DataFrame:
     (net, id_cont, tipo_cont, nombre_cont, df_mline, df_mtrafo, df_demanda, df_desp_TH, df_desp_ren, Slacks, etapas, series,
@@ -714,6 +780,7 @@ def _simular_contingencia_mp(args) -> pd.DataFrame:
     almacenador.limpiar_resultados()
     df_carga_lista = []
     df_flujo_lista = []
+    registros_ens = []  # (Etapa, Bloque, Serie, ens_mw)
     for etapa in range(1, etapas + 1):
         try:
             gestor.aplicar_topologia_etapa(etapa)
@@ -730,6 +797,7 @@ def _simular_contingencia_mp(args) -> pd.DataFrame:
                         try:
                             simular_flujo_DC(net_copy)
                             almacenador.guardar_resultados(etapa, serie, bloque, nombre_cont)
+                            registros_ens.append((etapa, bloque, serie, ens_escenario(net_copy)))
                         except Exception as e:
                             logger.error(f"Error en flujo DC para contingencia '{nombre_cont}' "
                                     f"(E:{etapa}, S:{serie}, B:{bloque}): {e}")
@@ -753,7 +821,8 @@ def _simular_contingencia_mp(args) -> pd.DataFrame:
         gc.collect()
     # Concatenar resultados de todas las etapas
     if not df_carga_lista or not df_flujo_lista:
-        return pd.DataFrame({'Ind_Sev': [np.nan], 'max': [np.nan], 'contingencia': [nombre_cont]})
+        return pd.DataFrame({'Ind_Sev': [np.nan], 'max': [np.nan], 'contingencia': [nombre_cont],
+                            'EENS_MWh': [np.nan], 'Horas_ENS': [np.nan], 'ENS_max_MW': [np.nan]})
     usecircpp = pd.concat(df_carga_lista, ignore_index=True)
     cirflowpp = pd.concat(df_flujo_lista, ignore_index=True)
     del df_carga_lista, df_flujo_lista
@@ -766,8 +835,10 @@ def _simular_contingencia_mp(args) -> pd.DataFrame:
     except Exception as e:
         logger.error(f"Error guardando archivos para contingencia '{nombre_cont}': {e}")
     del cirflowpp
+    df_ens = pd.DataFrame(registros_ens, columns=['Etapa', 'Bloque', 'Serie', 'ens_mw'])
+    del registros_ens
     calculo_pip_is = calculo_indice_severidad(usecircpp, nombre_cont, ruta_Pip,
-                                            horas_serie, horas_etapa, expon_n)
+                                            horas_serie, horas_etapa, expon_n, df_ens)
     del usecircpp
     gc.collect()
     return calculo_pip_is
