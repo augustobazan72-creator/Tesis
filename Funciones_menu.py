@@ -208,7 +208,7 @@ def areas(net, opcion):
     print(f'{'='*80}')
     if opcion == '1':
         interconexiones = {
-                    'Centro - Oriente' : ['CAR500BRE500', 'CAR230YAP230', 'CAR230ARB230', 'MAT230BRE230'], # C-O
+                    'Centro - Oriente' : ['CAR500BRE500', 'CAR230YAP230', 'CAR230ARB230'], # C-O
                     'Centro - Sur' : ['CAT115OCU115', 'SAN230SUC230', 'SEH230SUC230', 'MIZ230SUC230', 'MIZ230SUC(2)'], # C-S
                     'Oriente - Norte' : ['GUA230PRA230', 'GUA230PRA(2)'], # O-N
                     'Centro - Norte' : ['SAN230PCA230', 'SAN230PCA(2)', 'SAN230UMA230', 'SAN230PLD230', 'VIN230MAZ230',
