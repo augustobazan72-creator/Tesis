@@ -437,7 +437,7 @@ def graf_flujos(nombre : str, df : pd.DataFrame, ruta_graficas: str|Path, anio: 
     ax.fill_between(x_flujo, eje_y_prob, color='skyblue', alpha=0.8)
     ax.plot(x_flujo, eje_y_prob, color='skyblue', linewidth=1.5)
     ax.axvline(x=percentil_0, color='blue', linestyle='--', linewidth=1, label=f'P_0% = {percentil_0:.1f} MW')
-    ax.axvline(x=percentil_003, color='red', linestyle='--', linewidth=1, label=f'P_0.03% = {percentil_003:.1f} MW')
+    ax.axvline(x=percentil_003, color='red', linestyle='--', linewidth=1, label=f'P_0.3% = {percentil_003:.1f} MW')
     ax.axvline(x=percentil_0997, color='red', linestyle='--', linewidth=1, label=f'P_99.7% = {percentil_0997:.1f} MW')
     ax.axvline(x=percentil_100, color='blue', linestyle='--', linewidth=1, label=f'P_100% = {percentil_100:.1f} MW')
     ax.legend(title="Percentiles Criticos", loc='upper left', fontsize=7, shadow=True)

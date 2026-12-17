@@ -50,8 +50,9 @@ def opcion_DC_diagnostico(df_mtrafo: df, df_demanda: df, df_desp_TH: df, df_desp
     nombre_estudio = f'{nombre_bd}({datetime.now().strftime(f'%H-%M')})'
     configuracion_estudio = config_estudio("opcion_1", ruta_carpeta_base)
     configuracion_red_base = Configuracion_Simulacion(nombre_estudio)
+    exponente_n = configuracion_estudio['exponente_n'] * 2
     configuracion_contingencias = Configuracion_Simulacion_Contingencias(nombre_estudio,
-                                                            configuracion_estudio['exponente_n'])
+                                                            exponente_n)
     nucleos = configuracion_estudio['nucleos']
     
     # --- REPORTES DE TOPOLOGIA DE LA RED ---
@@ -93,8 +94,8 @@ def opcion_DC_diagnostico(df_mtrafo: df, df_demanda: df, df_desp_TH: df, df_desp
     if diagnostico:
         ref_propuestos = analisis_ref_popuestos(net, analisis_componentes, ranking_contingencias, rta_prop,
                         df_mline, df_mtrafo, df_demanda, df_desp_TH,df_desp_ren, Slacks, datos_estudio, df_fechas, 
-                        df_duraci, parametros_red, configuracion_estudio['exponente_n'], nucleos,
-                        df_cargabilidades, configuracion_estudio['numero_elementos_monitoreo'], trafos_limpios)
+                        df_duraci, parametros_red, exponente_n, nucleos, df_cargabilidades,
+                        configuracion_estudio['numero_elementos_monitoreo'], trafos_limpios)
         resultados_refuerzos_propuestos(resultados, ref_propuestos)
     return ruta_base
 
@@ -283,9 +284,10 @@ def opcion_DC_3(df_cargabilidades_rbase, ranking_contingencias_rb, ruta_diagnost
     
     # --- REFUERZOS PROPUESTOS POR EL USUARIO ---
     ruta_pips_rb = Path(ruta_diagnostico)/"2. Contingencias"/"1. Reportes_PIp"
+    exponente_n = configuracion_estudio_3['exponente_n'] * 2
     refuerzos_usuario(net, df_refuerzos, df_cargabilidades_rbase, ranking_contingencias_rb, rta_cart, parametros_red,
-                configuracion_estudio_3["elementos_monitoreo"], ruta_pips_rb, configuracion_estudio_3["exponente_n"],
-                df_mline, df_mtrafo, df_demanda, df_desp_TH, df_desp_ren, Slacks, datos_estudio, df_fechas, df_duraci, parametros_red,
+                configuracion_estudio_3["elementos_monitoreo"], ruta_pips_rb, exponente_n, df_mline, df_mtrafo,
+                df_demanda, df_desp_TH, df_desp_ren, Slacks, datos_estudio, df_fechas, df_duraci, parametros_red,
                 df_costos_ind, df_costos_reactores, configuracion_estudio_3["nucleos"])
 
 def pedir_escenarios(datos_estudio):
