@@ -193,11 +193,11 @@ def ens_escenario(net) -> float:
     """Potencia no suministrada [MW] en el escenario recien simulado.
     Considera dos causas:
     1) Islas sin generador de referencia (pandapower las deja sin resolver: res_bus NaN).
-       Para cada isla: ENS = max(0, demanda - generacion disponible en la isla), donde la
-       generacion disponible es el Pmax ('max_p_mw') de los generadores sincronos en servicio
-       mas el despacho de los generadores estaticos de la isla.
+        Para cada isla: ENS = max(0, demanda - generacion disponible en la isla), donde la
+        generacion disponible es el Pmax ('max_p_mw') de los generadores sincronos en servicio
+        mas el despacho de los generadores estaticos de la isla.
     2) Deficit en islas con generador de referencia: si el slack debe generar mas que su Pmax
-       ('max_p_mw'), el exceso se considera demanda no suministrada.
+        ('max_p_mw'), el exceso se considera demanda no suministrada.
     Returns:
         float: MW no suministrados (>= 0)
     """

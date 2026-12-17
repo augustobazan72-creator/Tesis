@@ -127,7 +127,7 @@ def costos(rta_econ: str|Path) -> tuple[pd.DataFrame, pd.DataFrame]:
         
         if opcion == '1':
             print(f'{'-'*80}')
-            logger.info('Costos actualizados para 1/03/2026')
+            logger.info('Costos actualizados para 16/12/2026')
             df_costos_ind = costos_lineas_trafos()
             df_costos_reactores = costos_reactores()
             df_costos_ind, df_costos_reactores = actualizar_costos(df_costos_ind, df_costos_reactores)

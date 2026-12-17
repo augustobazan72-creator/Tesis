@@ -396,7 +396,6 @@ def agregar_gen_sincronos(net, df_chidrobo, df_ctermibo, df_dbus, parametros_red
             in_service = gen_sin.in_service,
             slack = gen_sin.slack,
             controllable = gen_sin.controllable,
-            # Pmax declarado en SDDP: se usa para detectar deficit del slack (calculo de ENS)
             max_p_mw = gen_sin.p_mw
             )
             gen_exitosos += 1

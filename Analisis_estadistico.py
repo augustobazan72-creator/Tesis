@@ -453,11 +453,11 @@ def graf_flujos(nombre : str, df : pd.DataFrame, ruta_graficas: str|Path, anio: 
     valor_max = math.ceil(x_flujo.max()) * 1.1
     ax.set_xlim(valor_min, valor_max)
     ax.set_ylim(0, 100)
-    tit = f'Probabilidad Acumulada de Flujo: {nombre}' if id == 'flujos' else f'Probabilidad Acumulada para {nombre}'
+    tit = f'Distribución acumulada de escenarios de Flujos: {nombre}' if id == 'flujos' else f'Distribución acumulada de escenarios para {nombre}'
     sub_t = f'Todas las series simuladas para el año: {anio}'
     x = 'Transferencia Total [MW]' if id == 'flujos' else 'Total [MW]'
     nombre_fig = f'Flujo_{nombre}_{anio}.png' if id == 'flujos' else f'Probabilidad_acumulada_[{nombre} - {anio}].png'
-    aplicar_tema_light(ax=ax, titulo=tit, subtitulo=sub_t, xlabel=x, ylabel='Probabilidad [%]')
+    aplicar_tema_light(ax=ax, titulo=tit, subtitulo=sub_t, xlabel=x, ylabel='Frecuencia acumulada de escenarios [%]')
     ax.set_yticks(range(0, 101, 10))
     plt.tight_layout()
     plt.savefig(Path(ruta_graficas)/f"{nombre_fig}", dpi=DPI)
