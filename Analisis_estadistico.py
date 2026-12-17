@@ -366,9 +366,17 @@ def analisis_contingencias(indice_severidad:pd.DataFrame, ruta_contingencias, ru
     # para el reporte ordenamos y limpiamos nombres (no afecta a los demas ya que se crea una copia y se modifica la copia no el 
     # df de indice de severidad original)
     archivo_severidad = ruta_contingencias / f'Ranking(cont)_{config_sim_contingencias.nombre_estudio}.csv'
-    df_is_ordenado = indice_severidad[['contingencia', 'Ind_Sev','max', 'Esc_pip_mx', 'max_cargab','Esc_max_num_sbc']]
+    columnas_ranking = ['contingencia', 'Ind_Sev','max', 'Esc_pip_mx', 'max_cargab','Esc_max_num_sbc']
+    # Indicadores de energia no suministrada (si fueron calculados)
+    columnas_ranking += [c for c in ['EENS_MWh', 'Horas_ENS', 'ENS_max_MW'] if c in indice_severidad.columns]
+    df_is_ordenado = indice_severidad[columnas_ranking].copy()
     df_is_ordenado.rename(columns={'contingencia':'Contingencia','max':'PIp_max', 'max_cargab':'Max_cargab_generada',
                                 'Esc_max_num_sbc':'Esc_mayor_num_sbc'}, inplace = True)
+    if 'EENS_MWh' in df_is_ordenado.columns:
+        df_ens = df_is_ordenado[df_is_ordenado['EENS_MWh'] > 0]
+        if not df_ens.empty:
+            logger.warning(f'{len(df_ens)} contingencias producen energia no suministrada (ENS > 0):\n'
+                        f'{df_ens.sort_values("EENS_MWh", ascending=False)[["Contingencia", "EENS_MWh", "Horas_ENS", "ENS_max_MW"]].head(10)}')
     df_is_ordenado.to_csv(archivo_severidad, index=False)
     df_is = indice_severidad.query('Ind_Sev >= 1').copy()
     logger.info(f'Las 5 contingencias mas severas son:\n{df_is.head(5)}')
