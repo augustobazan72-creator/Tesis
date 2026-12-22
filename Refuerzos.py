@@ -77,32 +77,29 @@ def elementos_criticos (net, analisis_componentes, ranking_contingencias_cb):
     print(f'{'-'*80}')
     
     # LISTA DE ELEMENTOS CRITICOS 
-    df_criticos = analisis_componentes.copy()
-    df_criticos = df_criticos[df_criticos['P_1%']>=100].copy()
-    logger.info('Se filtraran los elementos criticos con "P_1%" > 100%.')
-    if len(df_criticos['Nombre_Componente']) < 0:
-        logger.info('No se encontraron los suficentes elementos por lo que se usara "P_1%" > 90%')
-        df_criticos = df_criticos[df_criticos['P_1%']>=90].copy()
-        componentes_criticos = set(df_criticos['Nombre_Componente'].tolist())
-    else:
-        componentes_criticos = set(df_criticos['Nombre_Componente'].tolist())
+    MIN_CANDIDATOS = 5
+    df_base = analisis_componentes.copy()
+    df_criticos = df_base[df_base['P_1%']>=100].copy()
+    logger.info('Se filtraran los elementos criticos con "P_1%" >= 100%.')
+    if len(df_criticos) < MIN_CANDIDATOS:
+        logger.info(f'Se encontraron menos de {MIN_CANDIDATOS} elementos, por lo que se usara "P_1%" >= 90%')
+        df_criticos = df_base[df_base['P_1%']>=90].copy()
+    componentes_criticos = set(df_criticos['Nombre_Componente'].tolist())
     logger.info(f'Se identificaron {len(componentes_criticos)} en condicion normal.')
 
     # LISTA DE ELEMENTOS SEVEROS
     df_cont = ranking_contingencias_cb.copy()
-    indices = np.sort(df_cont['Ind_Sev'].values)
+    indices = np.sort(df_cont['Ind_Sev'].dropna().values)
     quartil_1 = np.percentile(indices, 25)
     quartil_3 = np.percentile(indices, 75)
     indice_ref = quartil_3 + 3 * (quartil_3-quartil_1)
     df2 = df_cont[df_cont['Ind_Sev'] > indice_ref].copy()
     elementos_severos = set(df2['Contingencia'].tolist())
-    if len(elementos_severos) == 0:
+    if len(elementos_severos) < MIN_CANDIDATOS:
+        logger.info(f'Se encontraron menos de {MIN_CANDIDATOS} contingencias con Q3 + 3*IQR, se usara Q3 + 1.5*IQR')
         indice_ref = quartil_3 + 1.5 * (quartil_3-quartil_1)
         df2 = df_cont[df_cont['Ind_Sev'] > indice_ref].copy()
         elementos_severos = set(df2['Contingencia'].tolist())
-        if len(elementos_severos) == 0:
-            df_sev = df_cont[df_cont['Ind_Sev']>1].copy()
-            elementos_severos = set(df_sev['Contingencia'].tolist())
     logger.info(f'Se identificaron {len(elementos_severos)} contingencias severas.')
 
     # LISTA FINAL
